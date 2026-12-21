@@ -1,0 +1,4 @@
+# One maintainer owns everything; the CI path is listed so they stay reviewed
+# if more owners join.
+*          @shravanbotuku
+/.github/  @shravanbotuku
