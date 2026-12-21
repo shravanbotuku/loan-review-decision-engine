@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: loan-review decision-engine
+  version: "1.0.0"
+  description: >-
+    Scores a synthetic loan application with plain rules. Called only by loan-review api,
+    inside the cluster. No ingress, no data store. All data is synthetic.
+servers:
+  - url: http://decision-engine.loan-review.svc.cluster.local
+paths:
+  /v1/score:
+    post:
+      summary: Score one application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreRequest"
+      responses:
+        "200":
+          description: Score and recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreResponse"
+        "400":
+          description: Invalid input (body also unreadable JSON or wrong types)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /healthz:
+    get:
+      summary: Liveness
+      responses:
+        "200": {description: ok}
+  /readyz:
+    get:
+      summary: Readiness (does not depend on other services)
+      responses:
+        "200": {description: ok}
+  /metrics:
+    get:
+      summary: Prometheus text format
+      responses:
+        "200": {description: metrics}
+components:
+  schemas:
+    ScoreRequest:
+      type: object
+      required: [applicationId, amount, termMonths, purpose]
+      properties:
+        applicationId: {type: string, maxLength: 64}
+        amount: {type: integer, format: int64, minimum: 1, description: Loan amount in cents}
+        termMonths: {type: integer, minimum: 1, maximum: 360}
+        purpose: {type: string, maxLength: 64, description: "e.g. education, home-improvement, debt-consolidation, car"}
+    ScoreResponse:
+      type: object
+      required: [applicationId, score, recommendation, reason]
+      properties:
+        applicationId: {type: string}
+        score: {type: integer, minimum: 0, maximum: 100}
+        recommendation: {type: string, enum: [approve, reject, manual-review]}
+        reason: {type: string}
+    Error:
+      type: object
+      properties:
+        error: {type: string}

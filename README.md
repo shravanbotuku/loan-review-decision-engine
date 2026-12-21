@@ -1,9 +1,65 @@
-# loan-review-decision-engine-eks
+# loan-review-decision-engine
 
-> Work in progress. No code yet. Nothing here is a measured result.
+> Work in progress. Nothing here is a measured result.
 
-Scoring rules of the synthetic loan-review application (.NET, ASP.NET Core).
+Scoring rules of the synthetic loan-review application (.NET, ASP.NET Core). Part of a synthetic
+lending example on a multi-team EKS platform. Related repos: `eks-platform-infra` (cloud and
+cluster) and `eks-platform-gitops` (platform services, policies, tenancy). All data is synthetic.
 
-Part of a synthetic lending example on a multi-team EKS platform. Related repos:
-`eks-platform-infra` (cloud and cluster) and `eks-platform-gitops` (platform services, policies, tenancy).
-All data is synthetic.
+## What it does
+
+`POST /v1/score` takes an application (amount in cents, term in months, purpose) and returns a
+score from 0 to 100 and a recommendation: `approve`, `reject` or `manual-review`, with a reason.
+The rules are short and readable in [`src/DecisionEngine/Scoring.cs`](src/DecisionEngine/Scoring.cs).
+The service is stateless: no data store, and it calls no other service.
+
+Only the loan-review `api` service calls it, inside the cluster, at
+`http://decision-engine.loan-review.svc.cluster.local`. It has no ingress. The contract is in
+[`openapi.yaml`](openapi.yaml).
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/score` | score one application |
+| `GET /healthz` | liveness |
+| `GET /readyz` | readiness (does not depend on other services) |
+| `GET /metrics` | Prometheus text format |
+
+Logs are one JSON object per line on stdout, with a request id (taken from `X-Request-Id` or
+generated, and returned in the same header). Request bodies are never logged.
+
+## Run locally
+
+Needs the .NET 10 SDK.
+
+```bash
+dotnet test tests/DecisionEngine.Tests
+dotnet run --project src/DecisionEngine --urls http://localhost:8080
+```
+
+```bash
+curl -s -X POST http://localhost:8080/v1/score \
+  -H 'Content-Type: application/json' \
+  -d '{"applicationId":"demo-1","amount":300000,"termMonths":12,"purpose":"education"}'
+```
+
+## Container
+
+```bash
+docker build -t decision-engine .
+docker run --rm -p 8080:8080 --read-only --user 10001 decision-engine
+```
+
+The base images are pinned by digest. The image runs as numeric user 10001, listens on 8080 and
+works with a read-only root filesystem.
+
+## Deploy
+
+This repo holds code only. The values for the `charts/app` chart in `eks-platform-gitops` live in the
+`loan-review-deploy` repo (folder `decision-engine/`). The image digest there stays empty until the
+release pipeline exists (phase 2).
+
+## Known limits
+
+- Service-to-service authentication relies on network policy only (phase 1).
+- The rules are an illustration, not a credit policy.
+- Malformed JSON gets the framework's default 400 body, not the `{"error": ...}` shape.
