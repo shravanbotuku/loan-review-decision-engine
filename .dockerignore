@@ -4,3 +4,7 @@
 .github/
 tests/
 *.md
+scan
+scripts
+build-metadata.json
+describe-error.txt
