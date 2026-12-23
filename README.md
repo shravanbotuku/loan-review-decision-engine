@@ -1,6 +1,6 @@
 # loan-review-decision-engine
 
-> Work in progress. Nothing here is a measured result.
+> Work in progress. CI builds and pushes an image to ECR from `main`, but nothing has been deployed to a cluster. Nothing here is a measured result.
 
 Scoring rules of the synthetic loan-review application (.NET, ASP.NET Core). Part of a synthetic
 lending example on a multi-team EKS platform. Related repos: `eks-platform-infra` (cloud and
@@ -55,8 +55,8 @@ works with a read-only root filesystem.
 ## Deploy
 
 This repo holds code only. The values for the `charts/app` chart in `eks-platform-gitops` live in the
-`loan-review-deploy` repo (folder `decision-engine/`). The image digest there stays empty until the
-release pipeline exists (phase 2).
+`loan-review-deploy` repo (folder `decision-engine/`). The image digest there stays empty: it is set by hand
+in a reviewed pull request, not by CI.
 
 ## Build and release
 
@@ -65,11 +65,10 @@ The workflow is [.github/workflows/ci.yml](.github/workflows/ci.yml); the shared
 - **Pull request** (job `ci`): the 14 unit tests run with `dotnet test` inside the .NET SDK image the Dockerfile uses (on a copy of the checkout, so no `bin/` or `obj/` is left behind), then the image is built for `linux/amd64` and `linux/arm64` and each is scanned with Trivy; any HIGH or CRITICAL finding that has a fix available fails the job (findings with no fix yet are ignored). Nothing is pushed and the job never logs in to AWS.
 - **Main** (job `release`, on push or a manual run): the same checks, then a login to AWS with GitHub OIDC (no stored keys), and a push of one multi-platform image to the ECR repository `loan-review-decision-engine` in us-east-1. If the tag already exists in ECR the job stops without pushing. The job summary shows the digest of the pushed image index.
 - **Tag**: `git-<full commit sha>`, one per commit and nothing else (no `latest`). Tags are immutable in ECR.
-- **Not done yet**: image signing, an SBOM, and writing the digest into the deploy repository. The workflow has not run yet.
+- **Not done yet**: image signing, an SBOM, and writing the digest into the deploy repository. The workflow has run on `main` and pushed an image to ECR; nothing has been deployed to a cluster.
 
 ## Known limits
 
-- Service-to-service authentication relies on network policy only (phase 1).
+- Service-to-service authentication relies on network policy only.
 - The rules are an illustration, not a credit policy.
 - Malformed JSON gets the framework's default 400 body, not the `{"error": ...}` shape.
-- The image build, scan and push workflow is new and has not run yet.
